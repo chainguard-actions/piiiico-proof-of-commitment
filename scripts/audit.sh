@@ -44,7 +44,7 @@ import json, sys
 pkgs = [p.strip() for p in sys.argv[1].split(',') if p.strip()]
 print(json.dumps(pkgs))
 " "$INPUT_PACKAGES" > "$PACKAGES_FILE"
-  COUNT=$(python3 -c "import json; print(len(json.load(open('$PACKAGES_FILE'))))")
+  COUNT=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$PACKAGES_FILE")
   echo "📦 Using $COUNT manually-specified packages"
 
 elif [ -n "$PACKAGE_SOURCE" ] && [[ "$PACKAGE_SOURCE" == *"package.json"* ]]; then
@@ -62,7 +62,7 @@ if not deps and not include_dev:
     deps = list(pkg.get('devDependencies', {}).keys())
 print(json.dumps(deps[:max_pkgs]))
 " "$MAX_PACKAGES" "$INCLUDE_DEV" "$PACKAGE_SOURCE" > "$PACKAGES_FILE"
-  COUNT=$(python3 -c "import json; print(len(json.load(open('$PACKAGES_FILE'))))")
+  COUNT=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$PACKAGES_FILE")
   echo "📦 Auto-detected $COUNT packages from $PACKAGE_SOURCE"
 
 elif [ -n "$PACKAGE_SOURCE" ] && [[ "$PACKAGE_SOURCE" == *"requirements.txt"* ]]; then
@@ -79,7 +79,7 @@ with open(sys.argv[2]) as f:
                 pkgs.append(pkg)
 print(json.dumps(pkgs[:max_pkgs]))
 " "$MAX_PACKAGES" "$PACKAGE_SOURCE" > "$PACKAGES_FILE"
-  COUNT=$(python3 -c "import json; print(len(json.load(open('$PACKAGES_FILE'))))")
+  COUNT=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$PACKAGES_FILE")
   echo "🐍 Auto-detected $COUNT packages from $PACKAGE_SOURCE"
 
 elif [ -n "$PACKAGE_SOURCE" ] && [[ "$PACKAGE_SOURCE" == *"pyproject.toml"* ]]; then
@@ -101,7 +101,7 @@ for line in content.split('\n'):
             break
 print(json.dumps(pkgs[:max_pkgs]))
 " "$MAX_PACKAGES" "$PACKAGE_SOURCE" > "$PACKAGES_FILE" 2>/dev/null || echo "[]" > "$PACKAGES_FILE"
-  COUNT=$(python3 -c "import json; print(len(json.load(open('$PACKAGES_FILE'))))")
+  COUNT=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$PACKAGES_FILE")
   echo "🐍 Auto-detected $COUNT packages from $PACKAGE_SOURCE"
 
 else
@@ -156,13 +156,13 @@ if [ "$HTTP_CODE" = "403" ] || [ "$HTTP_CODE" = "429" ]; then
 
   # Per-package mode: build aggregate results array
   ALL_RESULTS="[]"
-  PKG_LIST=$(python3 -c "import json; pkgs=json.load(open('$PACKAGES_FILE')); [print(p) for p in pkgs]")
+  PKG_LIST=$(python3 -c 'import json,sys; pkgs=json.load(open(sys.argv[1])); [print(p) for p in pkgs]' "$PACKAGES_FILE")
   PKG_INDEX=0
-  PKG_COUNT=$(python3 -c "import json; print(len(json.load(open('$PACKAGES_FILE'))))")
+  PKG_COUNT=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$PACKAGES_FILE")
 
   while IFS= read -r PKG; do
     PKG_INDEX=$((PKG_INDEX + 1))
-    SINGLE_PAYLOAD="{\"packages\": [$(python3 -c "import json; print(json.dumps('$PKG'))")]}"
+    SINGLE_PAYLOAD="{\"packages\": [$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$PKG")]}"
     SINGLE_RESPONSE="$TMP_DIR/commit-audit-single.json"
 
     echo "  [$PKG_INDEX/$PKG_COUNT] Auditing $PKG..."
@@ -334,9 +334,15 @@ if output_file:
     with open(output_file, 'a') as f:
         f.write(f"has-critical={str(has_critical).lower()}\n")
         f.write(f"critical-count={critical_count}\n")
-        f.write("audit-summary<<AUDIT_SUMMARY_EOF\n")
+        import secrets
+        delim = "AUDIT_SUMMARY_EOF_" + secrets.token_hex(16)
+        while delim in summary:
+            delim = "AUDIT_SUMMARY_EOF_" + secrets.token_hex(16)
+        f.write(f"audit-summary<<{delim}\n")
         f.write(summary)
-        f.write("AUDIT_SUMMARY_EOF\n")
+        if not summary.endswith("\n"):
+            f.write("\n")
+        f.write(f"{delim}\n")
 
 # Write summary to temp file for PR comment
 summary_file = os.environ.get('COMMIT_SUMMARY_FILE', '')
