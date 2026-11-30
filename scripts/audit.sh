@@ -334,9 +334,10 @@ if output_file:
     with open(output_file, 'a') as f:
         f.write(f"has-critical={str(has_critical).lower()}\n")
         f.write(f"critical-count={critical_count}\n")
-        f.write("audit-summary<<AUDIT_SUMMARY_EOF\n")
+        eof_delim = "AUDIT_SUMMARY_EOF_" + os.urandom(16).hex()
+        f.write(f"audit-summary<<{eof_delim}\n")
         f.write(summary)
-        f.write("AUDIT_SUMMARY_EOF\n")
+        f.write(f"{eof_delim}\n")
 
 # Write summary to temp file for PR comment
 summary_file = os.environ.get('COMMIT_SUMMARY_FILE', '')
