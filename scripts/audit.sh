@@ -334,9 +334,13 @@ if output_file:
     with open(output_file, 'a') as f:
         f.write(f"has-critical={str(has_critical).lower()}\n")
         f.write(f"critical-count={critical_count}\n")
-        f.write("audit-summary<<AUDIT_SUMMARY_EOF\n")
+        import secrets as _secrets
+        _eof = "AUDIT_SUMMARY_EOF_" + _secrets.token_hex(16)
+        f.write(f"audit-summary<<{_eof}\n")
         f.write(summary)
-        f.write("AUDIT_SUMMARY_EOF\n")
+        if not summary.endswith("\n"):
+            f.write("\n")
+        f.write(f"{_eof}\n")
 
 # Write summary to temp file for PR comment
 summary_file = os.environ.get('COMMIT_SUMMARY_FILE', '')
